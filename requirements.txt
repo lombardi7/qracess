@@ -1,0 +1,4 @@
+cachelib==0.13.0
+Flask==3.0.3
+qrcode==8.2
+firebase-admin==6.5.0

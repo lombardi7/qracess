@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>QR Code Generator</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            color: #333;
+        }
+        .header-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            align-items: center;
+        }
+        .header-container h1 {
+            font-size: 18px;
+            color: #1c1e21;
+            margin: 0;
+            margin-right: 15px;
+        }
+        .logout-button {
+            background-color: #f44336;
+            color: white;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .logout-button:hover {
+            background-color: #d32f2f;
+        }
+        h1 {
+            color: #1c1e21;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        p {
+            margin-bottom: 20px;
+            color: #606770;
+            text-align: center;
+        }
+        #qr-container {
+            position: relative;
+            background-color: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            text-align: center;
+            width: 90%;
+            max-width: 350px;
+        }
+        #qr-code {
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            display: block;
+            margin-bottom: 25px;
+            transition: opacity 0.3s ease-in-out;
+            width: 100%;
+            height: auto;
+        }
+        #loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1.5s linear infinite;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: none; /* Hidden by default */
+            z-index: 10;
+        }
+        #timer-container {
+            width: 100%;
+            height: 8px;
+            background-color: #e9ecef;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+        #timer-bar {
+            height: 100%;
+            width: 100%;
+            background-color: #28a745;
+            border-radius: 4px;
+        }
+        #countdown-text {
+            color: #606770;
+            font-size: 0.9em;
+        }
+        @keyframes spin {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="header-container">
+        <h1>Bem-vindo, {{ username }}!</h1>
+        <a href="/logout" class="logout-button">Sair</a>
+    </div>
+
+    <h1>QR Code Gerado</h1>
+    <p>Este QR code é válido por 60 segundos.</p>
+    <div id="qr-container">
+        <div id="loader"></div>
+        <img id="qr-code" src="" alt="QR Code">
+        <div id="timer-container">
+            <div id="timer-bar"></div>
+        </div>
+        <p id="countdown-text"></p>
+    </div>
+
+    <script>
+        const qrCodeImg = document.getElementById('qr-code');
+        const loader = document.getElementById('loader');
+        const timerBar = document.getElementById('timer-bar');
+        const countdownText = document.getElementById('countdown-text');
+        const validityDuration = 60; // 60 seconds, should match server cache
+        let countdownInterval;
+
+        function startTimer() {
+            // Reset timer bar
+            timerBar.style.transition = 'none';
+            timerBar.style.width = '100%';
+            timerBar.style.backgroundColor = '#28a745'; // Green
+
+            // Force reflow to apply the reset styles immediately
+            void timerBar.offsetWidth;
+
+            // Start the countdown transition
+            timerBar.style.transition = `width ${validityDuration}s linear`;
+            timerBar.style.width = '0%';
+            
+            // Change color to red in the last 10 seconds
+            setTimeout(() => {
+                timerBar.style.backgroundColor = '#dc3545'; // Red
+            }, (validityDuration - 10) * 1000);
+
+            // Start text countdown
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+            }
+            let remainingTime = validityDuration;
+            countdownText.textContent = `Tempo restante: ${remainingTime} segundos`;
+            countdownInterval = setInterval(() => {
+                remainingTime--;
+                if (remainingTime >= 0) {
+                    countdownText.textContent = `Tempo restante: ${remainingTime} segundos`;
+                }
+                if (remainingTime < 0) {
+                    clearInterval(countdownInterval);
+                }
+            }, 1000);
+        }
+
+        function fetchQRCode() {
+            loader.style.display = 'block';
+            qrCodeImg.style.opacity = '0.3';
+
+            fetch('/qrcode')
+                .then(response => response.json())
+                .then(data => {
+                    // Preload the new image before showing it
+                    const newImg = new Image();
+                    newImg.src = data.qr_code;
+                    newImg.onload = () => {
+                        qrCodeImg.src = newImg.src;
+                        loader.style.display = 'none';
+                        qrCodeImg.style.opacity = '1';
+                        startTimer();
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching QR code:', error);
+                    loader.style.display = 'none';
+                    qrCodeImg.style.opacity = '1';
+                });
+        }
+        
+        // Fetch a new QR code every 60 seconds to match the cache timeout
+        setInterval(fetchQRCode, validityDuration * 1000);
+
+        // Initial fetch on page load
+        fetchQRCode();
+    </script>
+</body>
+</html>

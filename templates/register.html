@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Cadastrar</title>
+    <link rel="stylesheet" href="/static/login.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body>
+    <div class="login-container">
+        <h1>Crie sua conta</h1>
+        <p class="error-message" id="error-message"></p>
+        <form action="/register" method="post">
+            <input type="text" name="username" placeholder="Escolha um usuário" required>
+            <input type="password" name="password" placeholder="Crie uma senha" required>
+            <input type="submit" value="Cadastrar">
+        </form>
+        <a href="/login" class="back-to-login">Voltar para o Login</a>
+    </div>
+</body>
+</html>

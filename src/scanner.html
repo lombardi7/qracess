@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Verificador de Acesso por QR Code</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; background-color: #f0f2f5; }
+        #qr-reader { width: 500px; border: 1px solid #ccc; border-radius: 8px; overflow: hidden; }
+        #result-container { margin-top: 25px; font-size: 2em; font-weight: bold; padding: 20px; border-radius: 8px; width: 80%; max-width: 460px; text-align: center; }
+        .access-granted { color: #fff; background-color: #28a745; }
+        .access-denied { color: #fff; background-color: #dc3545; }
+        .waiting { display: none; }
+        h1 { color: #333; }
+        #logout-btn { position: absolute; top: 20px; right: 20px; padding: 10px 15px; background-color: #dc3545; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        @media (max-width: 600px) {
+            #qr-reader { width: 90vw; }
+            #result-container { font-size: 1.5em; }
+        }
+    </style>
+</head>
+<body>
+    <h1>Verificador de Acesso</h1>
+    <div id="qr-reader"></div>
+    <div id="result-container" class="waiting">Aguardando leitura...</div>
+    <button id="logout-btn">Sair</button>
+
+    <!-- SDKs do Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBAzYq2WMuPg0BVZxdXCxZPkyxf8kIehaQ",
+            authDomain: "qrcodeauth-68444.firebaseapp.com",
+            projectId: "qrcodeauth-68444",
+            storageBucket: "qrcodeauth-68444.firebasestorage.app",
+            messagingSenderId: "696687440449",
+            appId: "1:696687440449:web:3bdd04b1e39ab334948cc0"
+        };
+
+        // Inicializa o Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+
+        const resultContainer = document.getElementById('result-container');
+        let currentUser = null;
+
+        // --- VERIFICAÇÃO DE AUTENTICAÇÃO ---
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                // Usuário está logado
+                currentUser = user;
+                console.log("Usuário autenticado:", currentUser.uid);
+                // Inicia o scanner de QR code
+                startScanner(); 
+            } else {
+                // Usuário não está logado, redireciona para a página de login
+                console.log("Usuário não autenticado. Redirecionando para login...");
+                window.location.href = '/';
+            }
+        });
+
+        // --- LÓGICA DO SCANNER ---
+        async function onScanSuccess(decodedText, decodedResult) {
+            console.log(`Código lido: ${decodedText}`);
+            
+            if (!currentUser) {
+                resultContainer.textContent = 'Erro: Usuário não autenticado.';
+                resultContainer.className = 'access-denied';
+                return;
+            }
+
+            resultContainer.style.display = 'block';
+            resultContainer.textContent = 'Processando...';
+
+            try {
+                // Pega o token do usuário atual
+                const idToken = await currentUser.getIdToken(true);
+
+                const response = await fetch('/api/verify_sku', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + idToken // Envia o token!
+                    },
+                    body: JSON.stringify({ sku: decodedText }),
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    resultContainer.textContent = data.message;
+                    resultContainer.className = 'access-granted';
+                } else {
+                    resultContainer.textContent = data.message || "Acesso Negado";
+                    resultContainer.className = 'access-denied';
+                }
+
+            } catch (error) {
+                console.error('Erro de comunicação:', error);
+                resultContainer.textContent = 'Erro de comunicação com o servidor.';
+                resultContainer.className = 'access-denied';
+            }
+        }
+
+        function onScanFailure(error) {}
+
+        function startScanner() {
+            let html5QrcodeScanner;
+            try {
+                html5QrcodeScanner = new Html5QrcodeScanner(
+                    "qr-reader", 
+                    { 
+                        fps: 10, 
+                        qrbox: { width: 250, height: 250 },
+                        supportedScanTypes: [Html5QrcodeScanType.SCAN_TYPE_CAMERA]
+                    },
+                    false);
+                html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+            } catch (e) {
+                console.error("Erro ao iniciar o scanner, provavelmente por causa do HMR.", e)
+            }
+        }
+        
+        // --- LOGOUT ---
+        document.getElementById('logout-btn').addEventListener('click', () => {
+            auth.signOut().then(() => {
+                window.location.href = '/';
+            }).catch(error => {
+                console.error("Erro ao sair:", error);
+            });
+        });
+
+    </script>
+</body>
+</html>
